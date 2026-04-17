@@ -1,0 +1,21 @@
+{
+  "updated_at": "2026-04-17T09:22:56.908Z",
+  "programs": [
+    {
+      "name": "General",
+      "active": 1
+    },
+    {
+      "name": "Meals on Wheels",
+      "active": 1
+    },
+    {
+      "name": "Senior Nutrition",
+      "active": 1
+    },
+    {
+      "name": "Emergency Food Program",
+      "active": 1
+    }
+  ]
+}
