@@ -203,8 +203,8 @@ canvas { display: block; width: 100%; height: 160px; border-radius: 10px; }
 
 <script>
 const API = "https://build.twin.so/triggers/hosco-delivery-api/webhook";
-const DELIVERIES_CSV = "https://docs.google.com/spreadsheets/d/1_XZSa9jEGjdmL46oRyANLFvjFVwlW74e7mrBpY6sNjo/export?format=csv&gid=0";
-const PROGRAMS_CSV = "https://docs.google.com/spreadsheets/d/1NjImi9pIvcrH6Edrw_DkV5M4jdp3gFaCiVDID04rhBY/export?format=csv&gid=0";
+const DELIVERIES_JSON = 'https://hoscousa.github.io/hosco-delivery-log/deliveries.json';
+const PROGRAMS_JSON = 'https://hoscousa.github.io/hosco-delivery-log/programs.json';
 const DB_NAME = 'hosco_delivery_db';
 const DB_VERSION = 1;
 let db;
@@ -396,49 +396,22 @@ function resetForm() {
   populateProgramSelect();
 }
 
-// CSV parse
-function parseCSV(text) {
-  const rows = []; let row = []; let field = ''; let inQuotes = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (inQuotes) {
-      if (c === '"') { if (text[i+1] === '"') { field += '"'; i++; } else inQuotes = false; }
-      else field += c;
-    } else {
-      if (c === '"') inQuotes = true;
-      else if (c === ',') { row.push(field); field = ''; }
-      else if (c === '\n') { row.push(field); rows.push(row); row = []; field = ''; }
-      else if (c === '\r') {}
-      else field += c;
-    }
-  }
-  if (field.length || row.length) { row.push(field); rows.push(row); }
-  return rows;
-}
 
 async function loadPrograms() {
   try {
-    const res = await fetch(PROGRAMS_CSV, { cache: 'no-store' });
+    const res = await fetch(PROGRAMS_JSON + '?t=' + Date.now(), { cache: 'no-store' });
     if (res.ok) {
-      const text = await res.text();
-      const rows = parseCSV(text);
-      if (rows.length > 1) {
-        const headers = rows[0].map(h => h.trim().toLowerCase());
-        const remote = rows.slice(1).filter(r => r.length && r[0]).map(r => {
-          const o = {}; headers.forEach((h, i) => o[h] = r[i] || '');
-          return { name: o.name, active: o.active === '0' ? 0 : 1 };
-        });
-        if (remote.length) {
-          programs = remote;
-          await idb.clear('programs');
-          for (const p of programs) await idb.put('programs', p);
-        }
+      const data = await res.json();
+      if (Array.isArray(data.programs) && data.programs.length) {
+        programs = data.programs.map(p => ({ name: p.name, active: p.active ? 1 : 0 }));
+        await idb.clear('programs');
+        for (const p of programs) await idb.put('programs', p);
       }
     }
   } catch (e) {}
   const local = await idb.all('programs');
   if (!programs.length && local.length) programs = local;
-  if (!programs.length) programs = [{ name: 'General', active: 1 }];
+  if (!programs.length) programs = [{ name: 'General', active: 1 }, { name: 'Meals on Wheels', active: 1 }, { name: 'Senior Nutrition', active: 1 }, { name: 'Emergency Food Program', active: 1 }];
   populateProgramSelect();
 }
 function populateProgramSelect() {
@@ -486,52 +459,29 @@ async function loadDeliveries() {
 
 async function syncFromServer() {
   const btn = document.getElementById('sync-label');
+  const original = btn.textContent;
   btn.innerHTML = '<span class="spinner" style="border-color:#0f766e;border-top-color:transparent"></span>Syncing';
   try {
-    const res = await fetch(DELIVERIES_CSV, { cache: 'no-store' });
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const text = await res.text();
-    const rows = parseCSV(text);
-    if (rows.length < 2) { toast('No server deliveries yet'); btn.textContent = 'Sync'; return; }
-    const headers = rows[0].map(h => h.trim().toLowerCase());
-    const serverRows = rows.slice(1).filter(r => r.length > 1 && (r[1] || r[0])).map(r => {
-      const o = {}; headers.forEach((h, i) => o[h] = r[i] || '');
-      return {
-        client_id: o.client_id || ('srv_' + o.id),
-        delivery_datetime: o.delivery_datetime,
-        driver_name: o.driver_name,
-        recipient_name: o.recipient_name,
-        delivery_address: o.delivery_address,
-        meals_count: parseInt(o.meals_count, 10) || 0,
-        program: o.program,
-        notes: o.notes || null,
-        proof_method: o.proof_method,
-        typed_recipient_name: o.typed_recipient_name || null,
-        gps_latitude: o.gps_latitude ? parseFloat(o.gps_latitude) : null,
-        gps_longitude: o.gps_longitude ? parseFloat(o.gps_longitude) : null,
-        proof_url: o.proof_url || null,
-        created_at: o.created_at,
-        synced: 1
-      };
-    });
-    // Merge: keep local unsynced, replace rest with server
+    const res = await fetch(DELIVERIES_JSON + '?t=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) { if (res.status === 404) { toast('No server deliveries yet'); btn.textContent = original; return; } throw new Error('HTTP ' + res.status); }
+    const data = await res.json();
+    const serverRows = (data.deliveries || []).map(d => ({ ...d, synced: 1 }));
     const localAll = await idb.all('deliveries');
     const unsynced = localAll.filter(d => !d.synced);
     const localByClientId = new Map(localAll.map(d => [d.client_id, d]));
     await idb.clear('deliveries');
     for (const d of serverRows) {
-      // Preserve local signature/photo data that wasn't in CSV
       const local = localByClientId.get(d.client_id);
       if (local) {
-        d.signature_data_url = local.signature_data_url || null;
-        d.photo_data_url = local.photo_data_url || null;
+        if (!d.signature_data_url && local.signature_data_url) d.signature_data_url = local.signature_data_url;
+        if (!d.photo_data_url && local.photo_data_url) d.photo_data_url = local.photo_data_url;
       }
       await idb.put('deliveries', d);
     }
     for (const d of unsynced) if (!serverRows.some(s => s.client_id === d.client_id)) await idb.put('deliveries', d);
     toast('Synced ' + serverRows.length + ' deliveries');
   } catch (e) { toast('Sync failed: ' + e.message, true); }
-  btn.textContent = 'Sync';
+  btn.textContent = original;
   await loadDeliveries();
 }
 
