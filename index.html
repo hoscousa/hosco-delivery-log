@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#0f766e">
+<title>HOSCO Delivery Log</title>
+<style>
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: #f8fafc; color: #0f172a; }
+body { min-height: 100vh; }
+.app { max-width: 640px; margin: 0 auto; padding: 16px; padding-bottom: 120px; }
+header { background: #0f766e; color: #fff; padding: 16px; position: sticky; top: 0; z-index: 10; box-shadow: 0 2px 8px rgba(0,0,0,.1); }
+header h1 { margin: 0; font-size: 18px; font-weight: 700; }
+header .sub { font-size: 12px; opacity: .85; margin-top: 2px; }
+nav { display: flex; gap: 4px; background: #fff; padding: 8px; border-radius: 10px; margin: 12px 0; box-shadow: 0 1px 3px rgba(0,0,0,.06); position: sticky; top: 64px; z-index: 9; }
+nav button { flex: 1; padding: 12px 8px; border: 0; background: transparent; border-radius: 8px; font-weight: 600; color: #475569; font-size: 14px; cursor: pointer; }
+nav button.active { background: #0f766e; color: #fff; }
+.view { display: none; }
+.view.active { display: block; }
+.card { background: #fff; border-radius: 12px; padding: 16px; margin-bottom: 12px; box-shadow: 0 1px 3px rgba(0,0,0,.06); }
+label { display: block; font-size: 13px; font-weight: 600; color: #334155; margin-bottom: 6px; margin-top: 12px; }
+label:first-child { margin-top: 0; }
+input[type=text], input[type=number], input[type=datetime-local], input[type=date], textarea, select {
+  width: 100%; padding: 14px; font-size: 16px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; color: #0f172a;
+  -webkit-appearance: none; appearance: none;
+}
+input:focus, textarea:focus, select:focus { outline: 2px solid #0f766e; outline-offset: -1px; border-color: #0f766e; }
+textarea { min-height: 80px; resize: vertical; font-family: inherit; }
+select { background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M3 4l3 3 3-3' fill='none' stroke='%230f172a' stroke-width='2'/></svg>"); background-repeat: no-repeat; background-position: right 12px center; padding-right: 36px; }
+button.primary { background: #0f766e; color: #fff; border: 0; padding: 16px; width: 100%; font-size: 16px; font-weight: 700; border-radius: 12px; cursor: pointer; margin-top: 16px; }
+button.primary:disabled { background: #94a3b8; }
+button.secondary { background: #fff; color: #0f766e; border: 2px solid #0f766e; padding: 12px; width: 100%; font-size: 15px; font-weight: 700; border-radius: 10px; cursor: pointer; }
+.proof-methods { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 8px; }
+.proof-method { border: 2px solid #e2e8f0; border-radius: 10px; padding: 12px; cursor: pointer; background: #fff; text-align: left; }
+.proof-method.active { border-color: #0f766e; background: #f0fdfa; }
+.proof-method .t { font-weight: 700; font-size: 14px; color: #0f172a; }
+.proof-method .d { font-size: 12px; color: #64748b; margin-top: 2px; }
+.sig-wrap { border: 2px dashed #cbd5e1; border-radius: 10px; background: #fff; margin-top: 8px; touch-action: none; }
+canvas { display: block; width: 100%; height: 160px; border-radius: 10px; }
+.sig-actions { display: flex; gap: 8px; margin-top: 8px; }
+.sig-actions button { flex: 1; padding: 10px; border: 1px solid #cbd5e1; background: #f1f5f9; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+.photo-preview { width: 100%; max-height: 240px; object-fit: contain; background: #0f172a; border-radius: 10px; margin-top: 8px; }
+.file-btn { display: block; width: 100%; padding: 16px; border: 2px dashed #cbd5e1; border-radius: 10px; background: #f8fafc; text-align: center; font-size: 14px; font-weight: 600; color: #475569; cursor: pointer; margin-top: 8px; }
+.file-btn input { display: none; }
+.gps-status { font-size: 13px; padding: 10px; border-radius: 8px; background: #f1f5f9; margin-top: 8px; }
+.gps-status.ok { background: #dcfce7; color: #166534; }
+.gps-status.err { background: #fee2e2; color: #b91c1c; }
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: #0f172a; color: #fff; padding: 12px 20px; border-radius: 10px; box-shadow: 0 4px 12px rgba(0,0,0,.2); z-index: 100; opacity: 0; transition: opacity .2s; pointer-events: none; font-size: 14px; max-width: 90%; }
+.toast.show { opacity: 1; }
+.toast.err { background: #b91c1c; }
+.filter-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.delivery { background: #fff; border-radius: 10px; padding: 12px; margin-bottom: 8px; box-shadow: 0 1px 2px rgba(0,0,0,.05); cursor: pointer; }
+.delivery .top { display: flex; justify-content: space-between; align-items: center; }
+.delivery .r { font-weight: 700; font-size: 15px; }
+.delivery .m { color: #0f766e; font-weight: 700; font-size: 13px; background: #f0fdfa; padding: 2px 8px; border-radius: 6px; }
+.delivery .meta { font-size: 12px; color: #64748b; margin-top: 4px; line-height: 1.5; }
+.delivery .badge { display: inline-block; font-size: 11px; padding: 2px 6px; border-radius: 4px; background: #e0e7ff; color: #3730a3; margin-right: 4px; }
+.delivery .expand { margin-top: 8px; padding-top: 8px; border-top: 1px solid #f1f5f9; font-size: 12px; display: none; }
+.delivery.open .expand { display: block; }
+.delivery .proof-img { max-width: 100%; max-height: 400px; border-radius: 8px; margin-top: 8px; background: #f8fafc; }
+.empty { text-align: center; padding: 48px 16px; color: #64748b; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.stat { background: #fff; padding: 12px; border-radius: 10px; text-align: center; box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+.stat .n { font-size: 20px; font-weight: 800; color: #0f766e; }
+.stat .l { font-size: 11px; color: #64748b; text-transform: uppercase; }
+.program-row { display: flex; gap: 8px; align-items: center; padding: 10px 0; border-bottom: 1px solid #f1f5f9; }
+.program-row:last-child { border-bottom: 0; }
+.program-row .name { flex: 1; font-weight: 600; }
+.program-row button { padding: 6px 10px; font-size: 12px; border-radius: 6px; border: 1px solid #cbd5e1; background: #fff; cursor: pointer; }
+.spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid #fff; border-top-color: transparent; border-radius: 50%; animation: spin .8s linear infinite; vertical-align: middle; margin-right: 6px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.row-actions { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+.row-actions button { flex: 1; min-width: 80px; padding: 8px; font-size: 12px; border: 1px solid #cbd5e1; border-radius: 6px; background: #fff; cursor: pointer; font-weight: 600; }
+</style>
+</head>
+<body>
+<header>
+  <h1>HOSCO North Sarah Food</h1>
+  <div class="sub">Delivery Logging</div>
+</header>
+<div class="app">
+  <nav>
+    <button id="tab-log" class="active" onclick="setView('log')">Log</button>
+    <button id="tab-dash" onclick="setView('dash')">Dashboard</button>
+    <button id="tab-prog" onclick="setView('prog')">Programs</button>
+  </nav>
+
+  <section id="view-log" class="view active">
+    <form class="card" id="delivery-form" onsubmit="return submitDelivery(event)">
+      <label>Delivery date & time</label>
+      <input type="datetime-local" id="f-datetime" required>
+
+      <label>Driver name</label>
+      <input type="text" id="f-driver" required autocomplete="name" placeholder="Your name">
+
+      <label>Recipient name</label>
+      <input type="text" id="f-recipient" required placeholder="Who received the meals">
+
+      <label>Delivery address</label>
+      <textarea id="f-address" required placeholder="Street, city"></textarea>
+
+      <label>Number of meals</label>
+      <input type="number" id="f-meals" min="1" required inputmode="numeric">
+
+      <label>Program / grant / contract</label>
+      <select id="f-program" required></select>
+
+      <label>Notes (optional)</label>
+      <textarea id="f-notes" placeholder="Anything worth noting"></textarea>
+
+      <label>Proof of delivery</label>
+      <div class="proof-methods">
+        <button type="button" class="proof-method active" data-method="signature" onclick="selectProof('signature')">
+          <div class="t">1 &middot; Typed name + on-screen signature</div>
+          <div class="d">Tap to sign on the phone</div>
+        </button>
+        <button type="button" class="proof-method" data-method="paper" onclick="selectProof('paper')">
+          <div class="t">2 &middot; Photo of signed paper slip</div>
+          <div class="d">Upload or snap a picture</div>
+        </button>
+        <button type="button" class="proof-method" data-method="gps" onclick="selectProof('gps')">
+          <div class="t">3 &middot; GPS + photo of delivery/recipient</div>
+          <div class="d">Auto-capture location plus a photo</div>
+        </button>
+      </div>
+
+      <div id="proof-signature" class="proof-panel">
+        <label>Typed recipient name (for signature)</label>
+        <input type="text" id="f-typed-name" placeholder="Printed name of signer">
+        <label>Signature</label>
+        <div class="sig-wrap"><canvas id="sig-canvas"></canvas></div>
+        <div class="sig-actions">
+          <button type="button" onclick="clearSig()">Clear signature</button>
+        </div>
+      </div>
+
+      <div id="proof-paper" class="proof-panel" style="display:none">
+        <label>Photo of signed paper slip</label>
+        <label class="file-btn">
+          <input type="file" accept="image/*" capture="environment" id="f-paper-file" onchange="handlePhoto(this, 'paper-preview')">
+          Tap to take or choose photo
+        </label>
+        <img id="paper-preview" class="photo-preview" style="display:none">
+      </div>
+
+      <div id="proof-gps" class="proof-panel" style="display:none">
+        <label>GPS location</label>
+        <div id="gps-status" class="gps-status">Tap "Capture GPS" to record your location</div>
+        <button type="button" class="secondary" style="margin-top:8px" onclick="captureGPS()">Capture GPS</button>
+        <label>Photo of delivery or recipient</label>
+        <label class="file-btn">
+          <input type="file" accept="image/*" capture="environment" id="f-gps-file" onchange="handlePhoto(this, 'gps-preview')">
+          Tap to take or choose photo
+        </label>
+        <img id="gps-preview" class="photo-preview" style="display:none">
+      </div>
+
+      <button type="submit" class="primary" id="submit-btn">Save delivery</button>
+    </form>
+  </section>
+
+  <section id="view-dash" class="view">
+    <div class="stats">
+      <div class="stat"><div class="n" id="s-count">0</div><div class="l">Deliveries</div></div>
+      <div class="stat"><div class="n" id="s-meals">0</div><div class="l">Meals</div></div>
+      <div class="stat"><div class="n" id="s-recips">0</div><div class="l">Recipients</div></div>
+    </div>
+    <div class="card">
+      <label style="margin-top:0">Filters</label>
+      <div class="filter-row">
+        <div><label style="font-size:11px;margin-top:0">From</label><input type="date" id="flt-from" onchange="refreshList()"></div>
+        <div><label style="font-size:11px;margin-top:0">To</label><input type="date" id="flt-to" onchange="refreshList()"></div>
+      </div>
+      <div class="filter-row" style="margin-top:8px">
+        <div><label style="font-size:11px;margin-top:0">Driver</label><select id="flt-driver" onchange="refreshList()"><option value="">All drivers</option></select></div>
+        <div><label style="font-size:11px;margin-top:0">Program</label><select id="flt-program" onchange="refreshList()"><option value="">All programs</option></select></div>
+      </div>
+      <label style="margin-top:12px">Recipient contains</label>
+      <input type="text" id="flt-recipient" oninput="refreshList()" placeholder="e.g. Jones">
+      <div class="row-actions">
+        <button type="button" onclick="clearFilters()">Clear</button>
+        <button type="button" onclick="exportCSV()">Export CSV</button>
+        <button type="button" onclick="syncFromServer()"><span id="sync-label">Sync</span></button>
+      </div>
+    </div>
+    <div id="delivery-list"></div>
+  </section>
+
+  <section id="view-prog" class="view">
+    <div class="card">
+      <label style="margin-top:0">Add program / grant / contract</label>
+      <input type="text" id="new-program" placeholder="e.g. USDA Summer 2026">
+      <button type="button" class="primary" onclick="addProgram()">Add program</button>
+    </div>
+    <div class="card">
+      <label style="margin-top:0">Existing programs</label>
+      <div id="program-list"></div>
+    </div>
+  </section>
+</div>
+<div id="toast" class="toast"></div>
+
+<script>
+const API = "https://build.twin.so/triggers/hosco-delivery-api/webhook";
+const DELIVERIES_CSV = "https://docs.google.com/spreadsheets/d/1_XZSa9jEGjdmL46oRyANLFvjFVwlW74e7mrBpY6sNjo/export?format=csv&gid=0";
+const PROGRAMS_CSV = "https://docs.google.com/spreadsheets/d/1NjImi9pIvcrH6Edrw_DkV5M4jdp3gFaCiVDID04rhBY/export?format=csv&gid=0";
+const DB_NAME = 'hosco_delivery_db';
+const DB_VERSION = 1;
+let db;
+let currentProof = 'signature';
+let sigPad = null;
+let photoData = { paper: null, gps: null };
+let gpsCoords = null;
+let programs = [];
+let deliveries = [];
+
+// IndexedDB
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(DB_NAME, DB_VERSION);
+    req.onupgradeneeded = (e) => {
+      const d = e.target.result;
+      if (!d.objectStoreNames.contains('deliveries')) d.createObjectStore('deliveries', { keyPath: 'client_id' });
+      if (!d.objectStoreNames.contains('programs')) d.createObjectStore('programs', { keyPath: 'name' });
+      if (!d.objectStoreNames.contains('meta')) d.createObjectStore('meta', { keyPath: 'key' });
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+const idb = {
+  put: (store, val) => new Promise((res, rej) => { const t = db.transaction(store, 'readwrite'); t.objectStore(store).put(val); t.oncomplete = res; t.onerror = () => rej(t.error); }),
+  all: (store) => new Promise((res, rej) => { const t = db.transaction(store, 'readonly'); const r = t.objectStore(store).getAll(); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }),
+  clear: (store) => new Promise((res, rej) => { const t = db.transaction(store, 'readwrite'); t.objectStore(store).clear(); t.oncomplete = res; t.onerror = () => rej(t.error); })
+};
+
+function toast(msg, isErr) { const t = document.getElementById('toast'); t.textContent = msg; t.className = 'toast show' + (isErr ? ' err' : ''); clearTimeout(window.__tt); window.__tt = setTimeout(() => t.className = 'toast', 2800); }
+function setView(v) {
+  document.querySelectorAll('.view').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(el => el.classList.remove('active'));
+  document.getElementById('view-' + v).classList.add('active');
+  document.getElementById('tab-' + v).classList.add('active');
+  if (v === 'dash') refreshList();
+  if (v === 'prog') renderPrograms();
+  if (v === 'log') setTimeout(resizeSig, 50);
+}
+function selectProof(m) {
+  currentProof = m;
+  document.querySelectorAll('.proof-method').forEach(b => b.classList.toggle('active', b.dataset.method === m));
+  document.getElementById('proof-signature').style.display = m === 'signature' ? '' : 'none';
+  document.getElementById('proof-paper').style.display = m === 'paper' ? '' : 'none';
+  document.getElementById('proof-gps').style.display = m === 'gps' ? '' : 'none';
+  if (m === 'gps' && !gpsCoords) captureGPS();
+  if (m === 'signature') setTimeout(resizeSig, 50);
+}
+
+class SigPad {
+  constructor(canvas) {
+    this.canvas = canvas; this.ctx = canvas.getContext('2d');
+    this.drawing = false; this.hasData = false;
+    canvas.addEventListener('pointerdown', (e) => this.start(e));
+    canvas.addEventListener('pointermove', (e) => this.move(e));
+    canvas.addEventListener('pointerup', () => this.end());
+    canvas.addEventListener('pointercancel', () => this.end());
+    this.resize();
+  }
+  resize() {
+    const rect = this.canvas.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    const data = this.hasData ? this.canvas.toDataURL() : null;
+    this.canvas.width = rect.width * dpr; this.canvas.height = rect.height * dpr;
+    this.ctx.scale(dpr, dpr);
+    this.ctx.lineWidth = 2.2; this.ctx.lineCap = 'round'; this.ctx.lineJoin = 'round'; this.ctx.strokeStyle = '#0f172a';
+    if (data) { const img = new Image(); img.onload = () => this.ctx.drawImage(img, 0, 0, rect.width, rect.height); img.src = data; }
+  }
+  pos(e) { const r = this.canvas.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
+  start(e) { e.preventDefault(); try { this.canvas.setPointerCapture(e.pointerId); } catch(_){} this.drawing = true; const p = this.pos(e); this.ctx.beginPath(); this.ctx.moveTo(p.x, p.y); }
+  move(e) { if (!this.drawing) return; e.preventDefault(); const p = this.pos(e); this.ctx.lineTo(p.x, p.y); this.ctx.stroke(); this.hasData = true; }
+  end() { this.drawing = false; }
+  clear() { this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height); this.hasData = false; }
+  toDataURL() { return this.hasData ? this.canvas.toDataURL('image/png') : null; }
+}
+function clearSig() { if (sigPad) sigPad.clear(); }
+function resizeSig() { if (sigPad) sigPad.resize(); }
+
+function handlePhoto(input, previewId) {
+  const file = input.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = (ev) => {
+    const img = new Image();
+    img.onload = () => {
+      const maxDim = 1280;
+      let w = img.width, h = img.height;
+      if (w > h && w > maxDim) { h = h * maxDim / w; w = maxDim; }
+      else if (h > maxDim) { w = w * maxDim / h; h = maxDim; }
+      const canvas = document.createElement('canvas');
+      canvas.width = w; canvas.height = h;
+      canvas.getContext('2d').drawImage(img, 0, 0, w, h);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+      const key = previewId === 'paper-preview' ? 'paper' : 'gps';
+      photoData[key] = dataUrl;
+      const prev = document.getElementById(previewId);
+      prev.src = dataUrl; prev.style.display = 'block';
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+}
+
+function captureGPS() {
+  const el = document.getElementById('gps-status');
+  el.className = 'gps-status'; el.textContent = 'Capturing location...';
+  if (!navigator.geolocation) { el.className = 'gps-status err'; el.textContent = 'Geolocation not available'; return; }
+  navigator.geolocation.getCurrentPosition(
+    (pos) => { gpsCoords = { lat: pos.coords.latitude, lng: pos.coords.longitude, acc: pos.coords.accuracy }; el.className = 'gps-status ok'; el.textContent = 'Location: ' + gpsCoords.lat.toFixed(6) + ', ' + gpsCoords.lng.toFixed(6) + ' (Â±' + Math.round(gpsCoords.acc) + 'm)'; },
+    (err) => { el.className = 'gps-status err'; el.textContent = 'Could not get GPS: ' + err.message; gpsCoords = null; },
+    { enableHighAccuracy: true, timeout: 15000, maximumAge: 30000 }
+  );
+}
+
+function nowLocal() { const d = new Date(); const pad = (n) => String(n).padStart(2, '0'); return d.getFullYear() + '-' + pad(d.getMonth()+1) + '-' + pad(d.getDate()) + 'T' + pad(d.getHours()) + ':' + pad(d.getMinutes()); }
+
+async function submitDelivery(ev) {
+  ev.preventDefault();
+  const btn = document.getElementById('submit-btn');
+  const dt = document.getElementById('f-datetime').value;
+  const driver = document.getElementById('f-driver').value.trim();
+  const recipient = document.getElementById('f-recipient').value.trim();
+  const address = document.getElementById('f-address').value.trim();
+  const meals = parseInt(document.getElementById('f-meals').value, 10);
+  const program = document.getElementById('f-program').value;
+  const notes = document.getElementById('f-notes').value.trim();
+
+  let typed = null, sig = null, photo = null, gps = null;
+  if (currentProof === 'signature') {
+    typed = document.getElementById('f-typed-name').value.trim();
+    if (!typed) { toast('Enter typed recipient name', true); return false; }
+    sig = sigPad ? sigPad.toDataURL() : null;
+    if (!sig) { toast('Please draw a signature', true); return false; }
+  } else if (currentProof === 'paper') {
+    if (!photoData.paper) { toast('Please add a photo of the signed slip', true); return false; }
+    photo = photoData.paper;
+  } else if (currentProof === 'gps') {
+    if (!gpsCoords) { toast('GPS not captured yet', true); return false; }
+    if (!photoData.gps) { toast('Please add a photo', true); return false; }
+    photo = photoData.gps; gps = gpsCoords;
+  }
+
+  const clientId = 'd_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+  const delivery = {
+    client_id: clientId,
+    delivery_datetime: new Date(dt).toISOString(),
+    driver_name: driver,
+    recipient_name: recipient,
+    delivery_address: address,
+    meals_count: meals,
+    program: program,
+    notes: notes || null,
+    proof_method: currentProof,
+    typed_recipient_name: typed,
+    signature_data_url: sig,
+    photo_data_url: photo,
+    gps_latitude: gps ? gps.lat : null,
+    gps_longitude: gps ? gps.lng : null,
+    created_at: new Date().toISOString(),
+    synced: 0
+  };
+  await idb.put('deliveries', delivery);
+  deliveries.unshift(delivery);
+  btn.innerHTML = '<span class="spinner"></span>Saving...'; btn.disabled = true;
+  try { await syncOne(delivery); toast('Delivery saved and synced'); }
+  catch (e) { toast('Saved locally â will sync when online'); }
+  finally { btn.innerHTML = 'Save delivery'; btn.disabled = false; resetForm(); }
+  return false;
+}
+
+async function syncOne(d) {
+  const res = await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'create_delivery', delivery: d }) });
+  const updated = { ...d, synced: 1 };
+  await idb.put('deliveries', updated);
+  return updated;
+}
+
+function resetForm() {
+  document.getElementById('delivery-form').reset();
+  document.getElementById('f-datetime').value = nowLocal();
+  photoData = { paper: null, gps: null };
+  document.getElementById('paper-preview').style.display = 'none';
+  document.getElementById('gps-preview').style.display = 'none';
+  gpsCoords = null;
+  const gs = document.getElementById('gps-status');
+  gs.className = 'gps-status'; gs.textContent = 'Tap "Capture GPS" to record your location';
+  if (sigPad) sigPad.clear();
+  selectProof('signature');
+  populateProgramSelect();
+}
+
+// CSV parse
+function parseCSV(text) {
+  const rows = []; let row = []; let field = ''; let inQuotes = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inQuotes) {
+      if (c === '"') { if (text[i+1] === '"') { field += '"'; i++; } else inQuotes = false; }
+      else field += c;
+    } else {
+      if (c === '"') inQuotes = true;
+      else if (c === ',') { row.push(field); field = ''; }
+      else if (c === '\n') { row.push(field); rows.push(row); row = []; field = ''; }
+      else if (c === '\r') {}
+      else field += c;
+    }
+  }
+  if (field.length || row.length) { row.push(field); rows.push(row); }
+  return rows;
+}
+
+async function loadPrograms() {
+  try {
+    const res = await fetch(PROGRAMS_CSV, { cache: 'no-store' });
+    if (res.ok) {
+      const text = await res.text();
+      const rows = parseCSV(text);
+      if (rows.length > 1) {
+        const headers = rows[0].map(h => h.trim().toLowerCase());
+        const remote = rows.slice(1).filter(r => r.length && r[0]).map(r => {
+          const o = {}; headers.forEach((h, i) => o[h] = r[i] || '');
+          return { name: o.name, active: o.active === '0' ? 0 : 1 };
+        });
+        if (remote.length) {
+          programs = remote;
+          await idb.clear('programs');
+          for (const p of programs) await idb.put('programs', p);
+        }
+      }
+    }
+  } catch (e) {}
+  const local = await idb.all('programs');
+  if (!programs.length && local.length) programs = local;
+  if (!programs.length) programs = [{ name: 'General', active: 1 }];
+  populateProgramSelect();
+}
+function populateProgramSelect() {
+  const sel = document.getElementById('f-program');
+  const active = programs.filter(p => p.active !== 0);
+  sel.innerHTML = active.map(p => '<option value="' + escapeHtml(p.name) + '">' + escapeHtml(p.name) + '</option>').join('');
+  const fp = document.getElementById('flt-program');
+  const cur = fp.value;
+  fp.innerHTML = '<option value="">All programs</option>' + programs.map(p => '<option value="' + escapeHtml(p.name) + '">' + escapeHtml(p.name) + '</option>').join('');
+  fp.value = cur;
+}
+async function addProgram() {
+  const inp = document.getElementById('new-program');
+  const name = inp.value.trim(); if (!name) return;
+  if (programs.some(p => p.name.toLowerCase() === name.toLowerCase())) { toast('Already exists', true); return; }
+  const p = { name, active: 1 };
+  programs.push(p); await idb.put('programs', p);
+  inp.value = ''; renderPrograms(); populateProgramSelect();
+  try { await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'add_program', name }) }); toast('Program added'); } catch (e) { toast('Added locally â will sync later'); }
+}
+async function toggleProgram(name) {
+  const p = programs.find(x => x.name === name); if (!p) return;
+  p.active = p.active ? 0 : 1;
+  await idb.put('programs', p);
+  renderPrograms(); populateProgramSelect();
+  try { await fetch(API, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'toggle_program', name, active: p.active }) }); } catch (e) {}
+}
+function renderPrograms() {
+  const list = document.getElementById('program-list');
+  if (!programs.length) { list.innerHTML = '<div class="empty">No programs yet</div>'; return; }
+  list.innerHTML = programs.map(p =>
+    '<div class="program-row"><div class="name" style="' + (p.active ? '' : 'opacity:.5;text-decoration:line-through') + '">' + escapeHtml(p.name) + '</div>' +
+    '<button onclick="toggleProgram(' + JSON.stringify(p.name).replace(/"/g, '&quot;') + ')">' + (p.active ? 'Disable' : 'Enable') + '</button></div>'
+  ).join('');
+}
+
+async function loadDeliveries() {
+  const local = await idb.all('deliveries');
+  deliveries = local.sort((a, b) => (b.delivery_datetime || '').localeCompare(a.delivery_datetime || ''));
+  populateDriverFilter();
+  refreshList();
+  // Retry unsynced
+  for (const d of local.filter(x => !x.synced)) { try { await syncOne(d); } catch (e) {} }
+}
+
+async function syncFromServer() {
+  const btn = document.getElementById('sync-label');
+  btn.innerHTML = '<span class="spinner" style="border-color:#0f766e;border-top-color:transparent"></span>Syncing';
+  try {
+    const res = await fetch(DELIVERIES_CSV, { cache: 'no-store' });
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    const text = await res.text();
+    const rows = parseCSV(text);
+    if (rows.length < 2) { toast('No server deliveries yet'); btn.textContent = 'Sync'; return; }
+    const headers = rows[0].map(h => h.trim().toLowerCase());
+    const serverRows = rows.slice(1).filter(r => r.length > 1 && (r[1] || r[0])).map(r => {
+      const o = {}; headers.forEach((h, i) => o[h] = r[i] || '');
+      return {
+        client_id: o.client_id || ('srv_' + o.id),
+        delivery_datetime: o.delivery_datetime,
+        driver_name: o.driver_name,
+        recipient_name: o.recipient_name,
+        delivery_address: o.delivery_address,
+        meals_count: parseInt(o.meals_count, 10) || 0,
+        program: o.program,
+        notes: o.notes || null,
+        proof_method: o.proof_method,
+        typed_recipient_name: o.typed_recipient_name || null,
+        gps_latitude: o.gps_latitude ? parseFloat(o.gps_latitude) : null,
+        gps_longitude: o.gps_longitude ? parseFloat(o.gps_longitude) : null,
+        proof_url: o.proof_url || null,
+        created_at: o.created_at,
+        synced: 1
+      };
+    });
+    // Merge: keep local unsynced, replace rest with server
+    const localAll = await idb.all('deliveries');
+    const unsynced = localAll.filter(d => !d.synced);
+    const localByClientId = new Map(localAll.map(d => [d.client_id, d]));
+    await idb.clear('deliveries');
+    for (const d of serverRows) {
+      // Preserve local signature/photo data that wasn't in CSV
+      const local = localByClientId.get(d.client_id);
+      if (local) {
+        d.signature_data_url = local.signature_data_url || null;
+        d.photo_data_url = local.photo_data_url || null;
+      }
+      await idb.put('deliveries', d);
+    }
+    for (const d of unsynced) if (!serverRows.some(s => s.client_id === d.client_id)) await idb.put('deliveries', d);
+    toast('Synced ' + serverRows.length + ' deliveries');
+  } catch (e) { toast('Sync failed: ' + e.message, true); }
+  btn.textContent = 'Sync';
+  await loadDeliveries();
+}
+
+function populateDriverFilter() {
+  const drivers = Array.from(new Set(deliveries.map(d => d.driver_name).filter(Boolean))).sort();
+  const sel = document.getElementById('flt-driver');
+  const cur = sel.value;
+  sel.innerHTML = '<option value="">All drivers</option>' + drivers.map(d => '<option value="' + escapeHtml(d) + '">' + escapeHtml(d) + '</option>').join('');
+  sel.value = cur;
+}
+function currentFilter() {
+  return {
+    from: document.getElementById('flt-from').value,
+    to: document.getElementById('flt-to').value,
+    driver: document.getElementById('flt-driver').value,
+    program: document.getElementById('flt-program').value,
+    recipient: document.getElementById('flt-recipient').value.trim().toLowerCase()
+  };
+}
+function filteredDeliveries() {
+  const f = currentFilter();
+  return deliveries.filter(d => {
+    const dt = d.delivery_datetime || '';
+    if (f.from && dt < f.from) return false;
+    if (f.to && dt > f.to + 'T23:59:59') return false;
+    if (f.driver && d.driver_name !== f.driver) return false;
+    if (f.program && d.program !== f.program) return false;
+    if (f.recipient && !(d.recipient_name || '').toLowerCase().includes(f.recipient)) return false;
+    return true;
+  });
+}
+function clearFilters() {
+  ['flt-from','flt-to','flt-driver','flt-program','flt-recipient'].forEach(id => document.getElementById(id).value = '');
+  refreshList();
+}
+function refreshList() {
+  const list = filteredDeliveries();
+  const el = document.getElementById('delivery-list');
+  document.getElementById('s-count').textContent = list.length;
+  document.getElementById('s-meals').textContent = list.reduce((s, d) => s + (d.meals_count || 0), 0);
+  document.getElementById('s-recips').textContent = new Set(list.map(d => d.recipient_name)).size;
+  if (!list.length) { el.innerHTML = '<div class="empty">No deliveries match your filters yet.<br>Tap <strong>Sync</strong> to pull server data.</div>'; return; }
+  el.innerHTML = list.map(d => {
+    const dt = new Date(d.delivery_datetime).toLocaleString();
+    const proofBadge = d.proof_method === 'signature' ? 'Signature' : d.proof_method === 'paper' ? 'Paper slip' : 'GPS + photo';
+    const unsynced = !d.synced ? '<span class="badge" style="background:#fef3c7;color:#92400e">Pending sync</span>' : '';
+    return '<div class="delivery" onclick="toggleCard(this)">' +
+      '<div class="top"><div class="r">' + escapeHtml(d.recipient_name) + '</div><div class="m">' + d.meals_count + ' meals</div></div>' +
+      '<div class="meta">' + escapeHtml(dt) + ' &middot; ' + escapeHtml(d.driver_name) + '<br>' + escapeHtml(d.delivery_address) + '</div>' +
+      '<div style="margin-top:6px"><span class="badge">' + escapeHtml(d.program) + '</span><span class="badge" style="background:#f0fdfa;color:#0f766e">' + proofBadge + '</span>' + unsynced + '</div>' +
+      '<div class="expand">' + renderProof(d) + (d.notes ? '<div style="margin-top:8px;color:#475569"><strong>Notes:</strong> ' + escapeHtml(d.notes) + '</div>' : '') + (d.proof_url ? '<div style="margin-top:8px"><a href="' + escapeHtml(d.proof_url) + '" target="_blank" rel="noopener">Open proof link</a></div>' : '') + '</div>' +
+    '</div>';
+  }).join('');
+}
+function renderProof(d) {
+  if (d.proof_method === 'signature') {
+    return '<div><strong>Typed name:</strong> ' + escapeHtml(d.typed_recipient_name || '') + '</div>' +
+      (d.signature_data_url ? '<img class="proof-img" src="' + d.signature_data_url + '" alt="signature">' : '<em>Signature only on originating device; use proof link if available.</em>');
+  }
+  if (d.proof_method === 'paper') {
+    return d.photo_data_url ? '<img class="proof-img" src="' + d.photo_data_url + '">' : '<em>Photo only on originating device; use proof link if available.</em>';
+  }
+  if (d.proof_method === 'gps') {
+    const mapLink = d.gps_latitude != null ? 'https://maps.google.com/?q=' + d.gps_latitude + ',' + d.gps_longitude : null;
+    return (d.photo_data_url ? '<img class="proof-img" src="' + d.photo_data_url + '">' : '<em>Photo only on originating device; use proof link if available.</em>') +
+      (mapLink ? '<div style="margin-top:8px"><a href="' + mapLink + '" target="_blank" rel="noopener">View on map: ' + d.gps_latitude.toFixed(6) + ', ' + d.gps_longitude.toFixed(6) + '</a></div>' : '');
+  }
+  return '';
+}
+function toggleCard(el) { el.classList.toggle('open'); }
+
+function exportCSV() {
+  const rows = filteredDeliveries();
+  if (!rows.length) { toast('Nothing to export', true); return; }
+  const headers = ['client_id','delivery_datetime','driver_name','recipient_name','delivery_address','meals_count','program','notes','proof_method','typed_recipient_name','gps_latitude','gps_longitude','proof_url','created_at'];
+  const esc = (v) => { if (v == null) return ''; const s = String(v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+  const csv = [headers.join(',')].concat(rows.map(r => headers.map(h => esc(r[h])).join(','))).join('\n');
+  const blob = new Blob([csv], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'hosco_deliveries_' + new Date().toISOString().slice(0, 10) + '.csv';
+  document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+  toast('CSV downloaded');
+}
+
+function escapeHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+
+window.addEventListener('resize', resizeSig);
+window.addEventListener('orientationchange', () => setTimeout(resizeSig, 200));
+
+(async () => {
+  db = await openDB();
+  document.getElementById('f-datetime').value = nowLocal();
+  sigPad = new SigPad(document.getElementById('sig-canvas'));
+  await loadPrograms();
+  await loadDeliveries();
+  // Try auto-sync on first load
+  syncFromServer().catch(() => {});
+})();
+</script>
+</body>
+</html>
